@@ -63,7 +63,6 @@ class GradientDescent:
             np.ndarray: The predicted target values.
         """
         # raise NotImplementedError()
-    def predict(self, X: np.ndarray) -> np.ndarray:
         if self.weights is None:
             raise RuntimeError("Model not fit yet.")
         X = np.asarray(X, dtype=float)

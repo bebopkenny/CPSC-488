@@ -1,9 +1,13 @@
+# mlp.py  — fill-ins that preserve your professor's structure and comments
+
 import torch as t
 import torch.nn as nn
 import numpy as np
 from typeguard import typechecked
 
 # Add your own imports here
+from torch.utils.data import TensorDataset, DataLoader
+
 
 class MLP(nn.Module):
     """
@@ -27,8 +31,21 @@ class MLP(nn.Module):
             output_size (int): The number of output features.
         """
         super(MLP, self).__init__()
-        
-        raise NotImplementedError()
+
+        # Build a list of layer dimensions
+        dims = [input_size] + hidden_layers + [output_size]
+
+        modules: list[nn.Module] = []
+        # Add Linear + ReLU for all hidden layers
+        for i in range(len(dims) - 2):
+            modules.append(nn.Linear(dims[i], dims[i + 1]))
+            modules.append(nn.ReLU())
+
+        # Final output layer (no activation for regression)
+        modules.append(nn.Linear(dims[-2], dims[-1]))
+
+        # Pack into a Sequential for a clean forward pass
+        self.layers = nn.Sequential(*modules)
 
     @typechecked
     def forward(self, x: t.Tensor) -> t.Tensor:
@@ -41,8 +58,9 @@ class MLP(nn.Module):
         Returns:
             t.Tensor: The output tensor from the MLP.
         """
-        raise NotImplementedError()
-    
+        return self.layers(x)
+
+
 @typechecked
 def setup_model(input_size: int, hidden_layers: list[int], output_size: int, device: t.device) -> tuple[MLP, nn.Module, t.optim.Optimizer]:
     """
@@ -60,7 +78,16 @@ def setup_model(input_size: int, hidden_layers: list[int], output_size: int, dev
             - criterion (nn.Module): The loss function.
             - optimizer (t.optim.Optimizer): The optimizer for updating model parameters.
     """
-    raise NotImplementedError()
+    model = MLP(input_size=input_size, hidden_layers=hidden_layers, output_size=output_size).to(device)
+
+    # MSE for regression
+    criterion = nn.MSELoss()
+
+    # Adam with a tiny weight decay to help generalization a bit
+    optimizer = t.optim.Adam(model.parameters(), lr=1e-3, weight_decay=1e-6)
+
+    return model, criterion, optimizer
+
 
 @typechecked
 def train_model(model: MLP, train_loader: t.utils.data.DataLoader, criterion: nn.Module, optimizer: t.optim.Optimizer, num_epochs: int) -> MLP:
@@ -77,4 +104,18 @@ def train_model(model: MLP, train_loader: t.utils.data.DataLoader, criterion: nn
     Returns:
         MLP: The trained MLP model.
     """
-    raise NotImplementedError()
+    model.train()
+    device = next(model.parameters()).device
+
+    for _ in range(num_epochs):
+        for xb, yb in train_loader:
+            xb = xb.to(device)
+            yb = yb.to(device)
+
+            optimizer.zero_grad()
+            preds = model(xb)
+            loss = criterion(preds, yb)
+            loss.backward()
+            optimizer.step()
+
+    return model
